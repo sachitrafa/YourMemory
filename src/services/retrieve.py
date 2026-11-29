@@ -639,35 +639,43 @@ def _retrieve_postgres(user_id, query, query_embedding, top_k, agent_id, tempora
     scope_sql, scope_params = _scope_fragment(scope, param_style="format")
     conn = get_conn()
     cur  = conn.cursor(cursor_factory=RealDictCursor)
-    if agent_id:
-        cur.execute(f"""
-            SELECT id, content, category, importance, recall_count, created_at, last_accessed_at,
-                   context_paths, agent_id, visibility,
-                   1 - (embedding <=> %s::vector) AS similarity
-            FROM memories
-            WHERE user_id = %s
-              AND (visibility = 'shared' OR (visibility = 'private' AND agent_id = %s))
-              AND 1 - (embedding <=> %s::vector) >= %s
-              {scope_sql}
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-        """, (embedding_str, user_id, agent_id, embedding_str,
-              SIMILARITY_THRESHOLD, *scope_params, embedding_str, top_k * 2))
-    else:
-        cur.execute(f"""
-            SELECT id, content, category, importance, recall_count, created_at, last_accessed_at,
-                   context_paths, agent_id, visibility,
-                   1 - (embedding <=> %s::vector) AS similarity
-            FROM memories
-            WHERE user_id = %s
-              AND visibility = 'shared'
-              AND 1 - (embedding <=> %s::vector) >= %s
-              {scope_sql}
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-        """, (embedding_str, user_id, embedding_str,
-              SIMILARITY_THRESHOLD, *scope_params, embedding_str, top_k * 2))
-    candidates = [dict(row) for row in cur.fetchall()]
+
+    def _query(threshold):
+        if agent_id:
+            cur.execute(f"""
+                SELECT id, content, category, importance, recall_count, created_at, last_accessed_at,
+                       context_paths, agent_id, visibility,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM memories
+                WHERE user_id = %s
+                  AND (visibility = 'shared' OR (visibility = 'private' AND agent_id = %s))
+                  AND 1 - (embedding <=> %s::vector) >= %s
+                  {scope_sql}
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+            """, (embedding_str, user_id, agent_id, embedding_str,
+                  threshold, *scope_params, embedding_str, top_k * 2))
+        else:
+            cur.execute(f"""
+                SELECT id, content, category, importance, recall_count, created_at, last_accessed_at,
+                       context_paths, agent_id, visibility,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM memories
+                WHERE user_id = %s
+                  AND visibility = 'shared'
+                  AND 1 - (embedding <=> %s::vector) >= %s
+                  {scope_sql}
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+            """, (embedding_str, user_id, embedding_str,
+                  threshold, *scope_params, embedding_str, top_k * 2))
+        return [dict(row) for row in cur.fetchall()]
+
+    # Same fallback as the DuckDB/SQLite paths (previously missing on Postgres, so a query whose best match
+    # sat just under 0.50 returned nothing). Top up whenever fewer than top_k candidates pass the main gate.
+    candidates = _query(SIMILARITY_THRESHOLD)
+    if len(candidates) < top_k:
+        candidates = _query(SIMILARITY_THRESHOLD_FALLBACK)
     cur.close()
     fts_scores = _fts_search_postgres(conn, user_id, agent_id, query=query, limit=top_k * 2)
     candidates = _apply_scope_filter(candidates, scope)
@@ -708,7 +716,7 @@ def _retrieve_duckdb(user_id, query, query_embedding, top_k, agent_id, temporal_
         """, [query_embedding, user_id, query_embedding, threshold] + scope_params + [top_k * 2]))
 
     candidates = _query(SIMILARITY_THRESHOLD)
-    if not candidates:
+    if len(candidates) < top_k:   # top up, same rule on every backend
         candidates = _query(SIMILARITY_THRESHOLD_FALLBACK)
 
     fts_scores = _fts_search_duckdb(conn, user_id, agent_id, query=query, limit=top_k * 2)
@@ -756,7 +764,7 @@ def _retrieve_sqlite(user_id, query, query_embedding, top_k, agent_id, temporal_
         return result
 
     candidates = _filter(SIMILARITY_THRESHOLD)
-    if not candidates:
+    if len(candidates) < top_k:   # top up, same rule on every backend
         candidates = _filter(SIMILARITY_THRESHOLD_FALLBACK)
 
     fts_scores = _fts_search_sqlite(conn, user_id, agent_id, query=query, limit=top_k * 2)
