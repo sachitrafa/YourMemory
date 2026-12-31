@@ -355,7 +355,7 @@ def migrate():
     conn.close()
     print(f"Migration complete ({backend}).", file=sys.stderr)
 
-    # Bootstrap the graph backend (creates indexes for Neo4j, touches pickle for NetworkX)
+    # Bootstrap the graph backend (indexes for Neo4j, connect for HydraDB, pickle for NetworkX)
     try:
         from src.graph import get_graph_backend
         get_graph_backend()
