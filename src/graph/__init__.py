@@ -6,7 +6,8 @@ Usage:
     graph = get_graph_backend()   # NetworkX by default
 
 Override via env var:
-    GRAPH_BACKEND=neo4j  →  Neo4jBackend
+    GRAPH_BACKEND=neo4j    →  Neo4jBackend
+    GRAPH_BACKEND=hydradb  →  HydraDBBackend
     GRAPH_BACKEND=networkx (default)
 
 The returned instance is a module-level singleton — import graph_store
@@ -27,6 +28,9 @@ def get_graph_backend() -> GraphBackend:
         if backend == "neo4j":
             from src.graph.neo4j_backend import Neo4jBackend
             _instance = Neo4jBackend()
+        elif backend == "hydradb":
+            from src.graph.hydradb_backend import HydraDBBackend
+            _instance = HydraDBBackend()
         else:
             from src.graph.networkx_backend import NetworkXBackend
             _instance = NetworkXBackend()

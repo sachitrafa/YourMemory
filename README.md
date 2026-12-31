@@ -418,9 +418,38 @@ flowchart LR
 | **PostgreSQL + pgvector** | Optional — for teams or large datasets |
 | **NetworkX** | Default graph backend (`~/.yourmemory/graph.pkl`) |
 | **Neo4j** | Optional graph backend |
+| **HydraDB** | Optional persistent graph backend |
 | **sentence-transformers** | Local embeddings (`multi-qa-mpnet-base-dot-v1`, 768 dims) |
 | **spaCy** | Local NLP for deduplication and entity extraction |
 | **APScheduler** | Automatic decay + pruning |
+
+### HydraDB graph backend
+
+NetworkX stays the default. Neo4j is unchanged. Set `GRAPH_BACKEND=hydradb` when you want the memory graph stored in [HydraDB](https://github.com/hydra-db/hydradb), which keeps graph data on object storage and speaks Bolt.
+
+```bash
+pip install 'yourmemory[hydradb]'
+```
+
+Run a local HydraDB node as described in the HydraDB README under "Run with Docker". Then set:
+
+```bash
+GRAPH_BACKEND=hydradb
+HYDRADB_URI=bolt://localhost:7687
+HYDRADB_USERNAME=hydradb
+HYDRADB_PASSWORD=your-hydradb-token
+HYDRADB_DATABASE=default
+```
+
+`HYDRADB_USERNAME` can be any non-empty name. `HYDRADB_PASSWORD` is the HydraDB auth token. `HYDRADB_DATABASE` is the graph id.
+
+Limits of this backend:
+
+- HydraDB node ids are non-negative integers. Negative or non-integer memory ids are rejected.
+- There is no schema index creation, vector search, or fulltext search on the graph.
+- Neighbor walks use one-hop undirected queries, then BFS on the client. Paths can pass through another user's nodes, same as the Neo4j backend. Only the requesting user's nodes are returned.
+- Upserts that keep `recall_proxy` or the max edge weight read first, then write. Concurrent writers are not atomic.
+- HydraDB is not a Neo4j drop-in. This backend uses the OpenCypher subset HydraDB documents.
 
 ---
 

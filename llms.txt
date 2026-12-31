@@ -29,7 +29,7 @@ HotpotQA tests whether a memory system can connect a chain of facts — not just
 ## Tech Stack
 
 - **Database:** DuckDB (default, zero setup) or PostgreSQL + pgvector
-- **Graph:** NetworkX (default) or Neo4j
+- **Graph:** NetworkX (default), Neo4j, or HydraDB
 - **Embeddings:** `multi-qa-mpnet-base-dot-v1` via sentence-transformers (local, 768 dims)
 - **NLP:** spaCy (local, for deduplication and entity extraction)
 - **Protocol:** MCP (Model Context Protocol) stdio server

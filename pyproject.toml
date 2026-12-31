@@ -40,7 +40,8 @@ dependencies = [
 postgres = ["psycopg2-binary", "pgvector"]
 sse = ["httpx"]
 neo4j = ["neo4j>=5.0"]
-all = ["yourmemory[postgres,sse,neo4j]"]
+hydradb = ["neo4j>=5.0"]
+all = ["yourmemory[postgres,sse,neo4j,hydradb]"]
 
 [project.scripts]
 yourmemory = "memory_mcp:run"

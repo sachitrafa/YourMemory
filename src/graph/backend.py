@@ -1,6 +1,7 @@
 """
 Abstract GraphBackend interface.
-Implementations: NetworkXBackend (default), Neo4jBackend (opt-in via GRAPH_BACKEND=neo4j).
+Implementations: NetworkXBackend (default), Neo4jBackend (GRAPH_BACKEND=neo4j),
+HydraDBBackend (GRAPH_BACKEND=hydradb).
 """
 
 from abc import ABC, abstractmethod
